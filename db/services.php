@@ -1,0 +1,28 @@
+<?php
+
+defined('MOODLE_INTERNAL') || die();
+
+$functions = [
+    'local_ws_activity_create_url' => [
+        'classname' => 'local_ws_activity\\external\\create_url',
+        'description' => 'Create a URL resource in a course',
+        'type' => 'write',
+        'capabilities' => 'local/ws_activity:manage',
+        'ajax' => false,
+    ],
+    'local_ws_activity_create_section' => [
+        'classname' => 'local_ws_activity\\external\\create_section',
+        'description' => 'Create a course section at the end',
+        'type' => 'write',
+        'capabilities' => 'local/ws_activity:manage',
+        'ajax' => false,
+    ],
+];
+
+$services = [
+    'WS Activity API' => [
+        'functions' => ['local_ws_activity_create_url', 'local_ws_activity_create_section'],
+        'restrictedusers' => 0,
+        'enabled' => 1,
+    ],
+];
