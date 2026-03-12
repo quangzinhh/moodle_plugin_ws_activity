@@ -21,8 +21,12 @@ $functions = [
 
 $services = [
     'WS Activity API' => [
-        'functions' => ['local_ws_activity_create_url', 'local_ws_activity_create_section'],
+        'functions' => [
+            'local_ws_activity_create_url',
+            'local_ws_activity_create_section'
+        ],
         'restrictedusers' => 0,
         'enabled' => 1,
+        'shortname' => 'ws_activity_api'
     ],
 ];
