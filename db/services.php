@@ -17,13 +17,21 @@ $functions = [
         'capabilities' => 'local/ws_activity:manage',
         'ajax' => false,
     ],
+    'local_ws_activity_get_latest_study_dates' => [
+        'classname' => 'local_ws_activity\\external\\get_latest_study_dates',
+        'description' => 'Get latest study dates for a list of emails',
+        'type' => 'read',
+        'capabilities' => '',
+        'ajax' => false,
+    ],
 ];
 
 $services = [
     'WS Activity API' => [
         'functions' => [
             'local_ws_activity_create_url',
-            'local_ws_activity_create_section'
+            'local_ws_activity_create_section',
+            'local_ws_activity_get_latest_study_dates'
         ],
         'restrictedusers' => 0,
         'enabled' => 1,
