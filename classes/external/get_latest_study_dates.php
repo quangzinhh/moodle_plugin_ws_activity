@@ -59,27 +59,69 @@ class get_latest_study_dates extends external_api {
         $userids = array_keys($users);
         list($inuserids, $useridparams) = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'userid');
 
-        // Get latest study dates
+        // Get latest study dates – only sessions the user actually attended (TA marked status=1).
+        // Uses booking_answers (latest record per userid+optionid) joined with the last log entry
+        // to ensure the booking was not cancelled, mirroring the attendance-check SQL reference.
         $datesql = "
             SELECT
-                u.id AS userid,
+                u.id           AS userid,
                 MAX(bo.courseendtime) AS latest_study_date
             FROM {user} u
-            JOIN {logstore_standard_log} l ON u.id = l.userid
-            JOIN {booking_options} bo ON bo.id = l.objectid
+
+            -- Latest booking_answers row per (userid, optionid)
+            JOIN (
+                SELECT x.*
+                FROM {booking_answers} x
+                JOIN (
+                    SELECT userid, optionid, MAX(timemodified) AS max_timemodified
+                    FROM {booking_answers}
+                    GROUP BY userid, optionid
+                ) m ON m.userid          = x.userid
+                    AND m.optionid        = x.optionid
+                    AND m.max_timemodified = x.timemodified
+            ) ba ON ba.userid = u.id
+
+            JOIN {booking_options} bo ON bo.id = ba.optionid
+
+            -- Last logstore event (booked or cancelled) per (affecteduser, optionid)
+            JOIN (
+                SELECT l2.affecteduserid, l2.optionid, l2.eventname
+                FROM (
+                    SELECT
+                        COALESCE(NULLIF(l.relateduserid, 0), l.userid) AS affecteduserid,
+                        l.objectid                                     AS optionid,
+                        MAX(l.timecreated)                             AS maxtime
+                    FROM {logstore_standard_log} l
+                    WHERE l.component = 'mod_booking'
+                      AND l.objectid IS NOT NULL
+                      AND (l.eventname LIKE '%booked%' OR l.eventname LIKE '%cancel%')
+                    GROUP BY
+                        COALESCE(NULLIF(l.relateduserid, 0), l.userid),
+                        l.objectid
+                ) mx
+                JOIN (
+                    SELECT
+                        COALESCE(NULLIF(relateduserid, 0), userid) AS affecteduserid,
+                        objectid                                   AS optionid,
+                        timecreated,
+                        eventname
+                    FROM {logstore_standard_log}
+                    WHERE component = 'mod_booking'
+                      AND objectid IS NOT NULL
+                      AND (eventname LIKE '%booked%' OR eventname LIKE '%cancel%')
+                ) l2 ON l2.affecteduserid = mx.affecteduserid
+                     AND l2.optionid      = mx.optionid
+                     AND l2.timecreated   = mx.maxtime
+            ) lastlog ON lastlog.affecteduserid = u.id
+                      AND lastlog.optionid      = ba.optionid
+
             WHERE u.id {$inuserids}
-              AND l.component = 'mod_booking'
-              AND l.action = 'booked'
               AND bo.courseendtime <= UNIX_TIMESTAMP()
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM {logstore_standard_log} l2
-                  WHERE l2.component = 'mod_booking'
-                    AND l2.action = 'cancelled'
-                    AND l2.userid = l.userid
-                    AND l2.objectid = l.objectid
-                    AND l2.timecreated > l.timecreated
-              )
+              -- Last event must be a booking (not a cancellation)
+              AND lastlog.eventname LIKE '%booked%'
+              -- TA confirmed attendance (status 1 = Complete)
+              AND ba.status = 1
+
             GROUP BY u.id
         ";
         $dates = $DB->get_records_sql($datesql, $useridparams);
