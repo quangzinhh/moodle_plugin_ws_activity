@@ -64,7 +64,7 @@ class get_topup_credit_history extends external_api {
         $sql = "SELECT id, userid, amount, remainingamount, txntype, category, source, status, effectivetime, expirytime, note, timecreated, timemodified
                   FROM {local_credit_txn}
                  WHERE userid {$inuserids}
-                   AND txntype = 'topup'
+                   AND txntype IN ('topup', 'refund')
                    AND status IN ('active', 'expired', 'inactive', 'completed')
                    AND expirytime IS NOT NULL
                    AND expirytime > 0
